@@ -2,21 +2,17 @@ package nuper.eagler;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
 import io.papermc.paper.event.entity.EntityMoveEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bouncycastle.crypto.params.Argon2Parameters;
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -44,6 +40,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 
 import java.io.File;
 import java.io.Reader;
@@ -52,6 +52,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.*;
 
 public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listener {
@@ -66,7 +67,6 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     private final List<Sanctuary> sanctuaries = new ArrayList<>();
     private final SecureRandom random = new SecureRandom();
     private File accountDirectory;
-    private File accountDataFile;
     private NamespacedKey customItemKey;
     private NamespacedKey extraHeartsKey;
     private boolean authEnabled = true;
@@ -79,7 +79,6 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         saveDefaultConfig();
         accountDirectory = new File(getDataFolder(), "accounts");
         accountDirectory.mkdirs();
-        accountDataFile = new File(getDataFolder(), "state.json");
         customItemKey = new NamespacedKey(this, "custom_item");
         extraHeartsKey = new NamespacedKey(this, "extra_hearts");
         loadState();
@@ -103,9 +102,10 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         Bukkit.removeRecipe(new NamespacedKey(this, "heart_of_undying"));
         for (Player player : Bukkit.getOnlinePlayers()) {
             unauthenticated.remove(player.getUniqueId());
-            player.sendActionBar("");
+            player.sendActionBar(Component.empty());
+            BossBar hudBar = hudBars.get(player.getUniqueId());
+            if (hudBar != null) player.hideBossBar(hudBar);
         }
-        hudBars.values().forEach(BossBar::removeAll);
         hudBars.clear();
     }
 
@@ -126,23 +126,23 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         Bukkit.removeRecipe(heartKey);
 
         ShapedRecipe shardRecipe = new ShapedRecipe(shardKey,
-            createCustomItem("shard_of_life", "Shard of Life", ChatColor.AQUA));
+            createCustomItem("shard_of_life", "Shard of Life", NamedTextColor.AQUA));
         shardRecipe.shape("TTT", "TTT", "TTT");
         shardRecipe.setIngredient('T', Material.TOTEM_OF_UNDYING);
         Bukkit.addRecipe(shardRecipe);
 
         ShapedRecipe heartRecipe = new ShapedRecipe(heartKey,
-            createCustomItem("heart_of_undying", "Heart of Undying", ChatColor.LIGHT_PURPLE));
+            createCustomItem("heart_of_undying", "Heart of Undying", NamedTextColor.LIGHT_PURPLE));
         heartRecipe.shape("SSS", "SSS", "SSS");
-        heartRecipe.setIngredient('S', new RecipeChoice.ExactChoice(
-            createCustomItem("shard_of_life", "Shard of Life", ChatColor.AQUA)));
+        heartRecipe.setIngredient('S', RecipeChoice.exactChoice(
+            createCustomItem("shard_of_life", "Shard of Life", NamedTextColor.AQUA)));
         Bukkit.addRecipe(heartRecipe);
     }
 
-    private ItemStack createCustomItem(String id, String name, ChatColor color) {
+    private ItemStack createCustomItem(String id, String name, NamedTextColor color) {
         ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(color + name);
+        meta.displayName(Component.text(name, color));
         meta.getPersistentDataContainer().set(customItemKey, PersistentDataType.STRING, id);
         if ("heart_of_undying".equals(id)) {
             meta.addEnchant(Enchantment.UNBREAKING, 1, true);
@@ -332,7 +332,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         unauthenticated.remove(player.getUniqueId());
         sanctuaryInside.remove(player.getUniqueId());
         BossBar hudBar = hudBars.remove(player.getUniqueId());
-        if (hudBar != null) hudBar.removeAll();
+        if (hudBar != null) player.hideBossBar(hudBar);
     }
 
     private boolean authCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command,
@@ -358,8 +358,9 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
                 saveState();
                 green(sender, "Authentication DISABLED. Existing registrations were preserved.");
             }
-            case "status" -> sender.sendMessage(ChatColor.GOLD + "Authentication is " +
-                (authEnabled ? ChatColor.GREEN + "ENABLED" : ChatColor.RED + "DISABLED"));
+            case "status" -> sender.sendMessage(Component.text("Authentication is ", NamedTextColor.GOLD)
+                .append(Component.text(authEnabled ? "ENABLED" : "DISABLED",
+                    authEnabled ? NamedTextColor.GREEN : NamedTextColor.RED)));
             case "reset" -> {
                 if (args.length != 2) {
                     redSender(sender, "Usage: /auth reset <player>");
@@ -489,7 +490,9 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         }
         Location returnLocation = destination;
         int[] progress = {0};
-        player.sendTitle("", "Remembering where you left off... 0%", 0, 10, 0);
+        player.showTitle(Title.title(Component.empty(),
+            Component.text("Remembering where you left off... 0%"),
+            Title.Times.times(Duration.ZERO, Duration.ofMillis(500), Duration.ZERO)));
         BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (!player.isOnline()) {
@@ -498,11 +501,13 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             }
             if (progress[0] < 100) {
                 progress[0] = Math.min(progress[0] + 5, 100);
-                player.sendTitle("", "Remembering where you left off... " + progress[0] + "%", 0, 10, 0);
+                player.showTitle(Title.title(Component.empty(),
+                    Component.text("Remembering where you left off... " + progress[0] + "%"),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(500), Duration.ZERO)));
                 return;
             }
             task[0].cancel();
-            player.resetTitle();
+            player.clearTitle();
             unauthenticated.remove(player.getUniqueId());
             player.setFallDistance(0.0f);
             player.teleport(returnLocation);
@@ -675,14 +680,15 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
                 continue;
             }
             if (inAnySanctuary(player.getLocation())) {
-                player.setHealth(Math.min(player.getMaxHealth(), player.getMaxHealth()));
+                AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+                if (maxHealth != null) player.setHealth(maxHealth.getValue());
                 player.setFoodLevel(20);
                 player.setSaturation(20.0f);
-                player.sendActionBar(ChatColor.GOLD + "Sanctuary of Protection");
+                player.sendActionBar(Component.text("Sanctuary of Protection", NamedTextColor.GOLD));
                 sanctuaryInside.add(player.getUniqueId());
             } else {
                 if (sanctuaryInside.remove(player.getUniqueId())) {
-                    player.sendActionBar("");
+                    player.sendActionBar(Component.empty());
                 }
             }
             sendHud(player);
@@ -699,17 +705,17 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             hours, minutes, toTitleCase(biome),
             location.getBlockX(), location.getBlockY(), location.getBlockZ());
         BossBar hudBar = hudBars.computeIfAbsent(player.getUniqueId(), uuid -> {
-            BossBar bar = Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SOLID);
-            bar.setProgress(0.0);
-            bar.addPlayer(player);
+            BossBar bar = BossBar.bossBar(Component.empty(), 0.0f,
+                BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+            player.showBossBar(bar);
             return bar;
         });
-        hudBar.setTitle(ChatColor.AQUA + text);
+        hudBar.name(Component.text(text, NamedTextColor.AQUA));
     }
 
     private void hideHud(Player player) {
         BossBar hudBar = hudBars.remove(player.getUniqueId());
-        if (hudBar != null) hudBar.removeAll();
+        if (hudBar != null) player.hideBossBar(hudBar);
     }
 
     private String toTitleCase(String value) {
@@ -737,7 +743,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     }
 
     @EventHandler
-    public void onChat(AsyncPlayerChatEvent event) {
+    public void onChat(AsyncChatEvent event) {
         if (!isAuthenticated(event.getPlayer())) event.setCancelled(true);
     }
 
@@ -791,7 +797,8 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         } else {
             item.setAmount(item.getAmount() - 1);
         }
-        player.sendMessage(ChatColor.LIGHT_PURPLE + "You gained an extra heart. It will be lost when you die.");
+        player.sendMessage(Component.text("You gained an extra heart. It will be lost when you die.",
+            NamedTextColor.LIGHT_PURPLE));
     }
 
     @EventHandler
@@ -898,19 +905,19 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     }
 
     private void red(Player player, String message) {
-        player.sendMessage(ChatColor.RED + message);
+        player.sendMessage(Component.text(message, NamedTextColor.RED));
     }
 
     private void green(Player player, String message) {
-        player.sendMessage(ChatColor.GREEN + message);
+        player.sendMessage(Component.text(message, NamedTextColor.GREEN));
     }
 
     private void redSender(org.bukkit.command.CommandSender sender, String message) {
-        sender.sendMessage(ChatColor.RED + message);
+        sender.sendMessage(Component.text(message, NamedTextColor.RED));
     }
 
     private void green(org.bukkit.command.CommandSender sender, String message) {
-        sender.sendMessage(ChatColor.GREEN + message);
+        sender.sendMessage(Component.text(message, NamedTextColor.GREEN));
     }
 
     private record PasswordHash(String salt, String hash) {}
