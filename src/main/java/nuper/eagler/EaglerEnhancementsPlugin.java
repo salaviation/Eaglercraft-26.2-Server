@@ -61,6 +61,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     private static final double LOGIN_Y = 200.0;
     private static final double LOGIN_Z = 0.5;
     private final Set<UUID> unauthenticated = Collections.synchronizedSet(new HashSet<>());
+    private final Set<UUID> verifiedDuringLogin = Collections.synchronizedSet(new HashSet<>());
     private final Set<UUID> sanctuaryInside = Collections.synchronizedSet(new HashSet<>());
     private final Map<UUID, AccountData> accounts = new HashMap<>();
     private final Map<UUID, BossBar> hudBars = new HashMap<>();
@@ -301,11 +302,14 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             if (player.isOnline()) applyExtraHearts(player);
         });
         unauthenticated.remove(player.getUniqueId());
+        verifiedDuringLogin.remove(player.getUniqueId());
         if (!authEnabled) return;
 
         AccountData data = account(player);
-        if (data.previousLocation == null) {
-            data.previousLocation = serialiseLocation(player.getLocation());
+        Location joinedAt = player.getLocation();
+        if (!isLoginPlatform(joinedAt)) {
+            data.previousLocation = serialiseLocation(joinedAt);
+            saveAccount(player.getUniqueId(), data);
         }
         unauthenticated.add(player.getUniqueId());
         player.setFallDistance(0.0f);
@@ -330,6 +334,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             saveAccount(player.getUniqueId(), data);
         }
         unauthenticated.remove(player.getUniqueId());
+        verifiedDuringLogin.remove(player.getUniqueId());
         sanctuaryInside.remove(player.getUniqueId());
         BossBar hudBar = hudBars.remove(player.getUniqueId());
         if (hudBar != null) player.hideBossBar(hudBar);
@@ -355,6 +360,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             case "disable" -> {
                 authEnabled = false;
                 unauthenticated.clear();
+                verifiedDuringLogin.clear();
                 saveState();
                 green(sender, "Authentication DISABLED. Existing registrations were preserved.");
             }
@@ -376,6 +382,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
                 accounts.put(uuid, data);
                 saveAccount(uuid, data);
                 unauthenticated.remove(uuid);
+                verifiedDuringLogin.remove(uuid);
                 if (target != null && authEnabled) {
                     unauthenticated.add(uuid);
                     red(target, "Your registration was reset. Register again with /register <password> <confirm-password>");
@@ -478,6 +485,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
 
     private void completeAuthentication(Player player) {
         player.setFallDistance(0.0f);
+        verifiedDuringLogin.add(player.getUniqueId());
         AccountData data = account(player);
         Location destination = deserialiseLocation(data.previousLocation);
         if (destination == null) destination = player.getServer().getWorlds().getFirst().getSpawnLocation();
@@ -509,6 +517,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             task[0].cancel();
             player.clearTitle();
             unauthenticated.remove(player.getUniqueId());
+            verifiedDuringLogin.remove(player.getUniqueId());
             player.setFallDistance(0.0f);
             player.teleport(returnLocation);
         }, 5L, 5L);
@@ -749,7 +758,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
 
     @EventHandler
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        if (isAuthenticated(event.getPlayer())) return;
+        if (isAuthenticated(event.getPlayer()) || verifiedDuringLogin.contains(event.getPlayer().getUniqueId())) return;
         String command = event.getMessage().trim().toLowerCase(Locale.ROOT);
         if (!command.startsWith("/register") && !command.startsWith("/login") &&
             !command.startsWith("/changepassword") && !command.startsWith("/auth")) {
