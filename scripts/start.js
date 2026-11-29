@@ -10,6 +10,7 @@ const {
   patchPaperVelocity, patchViaVersionConfig, walkFiles, portInUse
 } = require("./common");
 const { createClientServer } = require("./client-server");
+const { backupWorld, restoreWorldIfMissing } = require("./world-backup");
 
 function prefixLines(stream, prefix) {
   let pending = "";
@@ -177,6 +178,11 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   for (const [label, port] of [["client", cfg.clientPort], ["Eagler/Velocity", cfg.eaglerPort], ["Paper backend", cfg.backendPort]]) {
     if (await portInUse(port)) throw new Error(`${label} port ${port} is already in use. Stop the other program or change config.json.`);
   }
+
+  const worldDirectory = path.join(BACKEND, "world");
+  const worldBackupDirectory = path.join(BACKEND, "backups", "world");
+  restoreWorldIfMissing(worldDirectory, worldBackupDirectory);
+  backupWorld(worldDirectory, worldBackupDirectory);
 
   await bootstrapPaperIfNeeded(cfg, javaExecutable);
   await bootstrapVelocityIfNeeded(cfg, javaExecutable);

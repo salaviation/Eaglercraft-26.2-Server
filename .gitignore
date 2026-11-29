@@ -4,6 +4,7 @@ client/index.html.br*
 runtime/**/*.jar
 runtime/versions.json
 runtime/backend/world*/
+runtime/backend/backups/
 runtime/backend/logs/
 runtime/backend/cache/
 runtime/backend/libraries/
