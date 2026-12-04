@@ -11,6 +11,7 @@ const {
 } = require("./common");
 const { createClientServer } = require("./client-server");
 const { backupWorld, restoreWorldIfMissing } = require("./world-backup");
+const { executeWorldAction } = require("./admin-world-control");
 
 function prefixLines(stream, prefix) {
   let pending = "";
@@ -231,22 +232,72 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   console.log("Press Ctrl+C to stop everything cleanly.\n");
 
   let stopping = false;
-  async function stopAll() {
+  let actionPoll;
+  async function stopAll(action = "stop") {
     if (stopping) return;
     stopping = true;
-    console.log("\nstopping...");
-    clientServer.close();
+    if (actionPoll) clearInterval(actionPoll);
+    console.log(`\n${action === "stop" ? "stopping..." : "saving and stopping for " + action + "..."}`);
+    const clientClosed = new Promise(resolve => clientServer.close(resolve));
+    const paperProcess = children.find(p => p.name === "paper");
+    if (paperProcess && paperProcess.child.exitCode === null) {
+      try { paperProcess.child.stdin.write("save-all flush\n"); } catch (_) {}
+    }
     for (const p of children.slice().reverse()) {
       if (p.child.exitCode === null) {
         try { p.child.stdin.write(p.stop); } catch (_) {}
       }
     }
-    await new Promise(r => setTimeout(r, 4000));
+    const childrenClosed = Promise.all(children.map(({ child }) => child.exitCode !== null
+      ? Promise.resolve()
+      : new Promise(resolve => child.once("exit", resolve))));
+    await Promise.race([childrenClosed, new Promise(resolve => setTimeout(resolve, 15000))]);
     for (const p of children) if (p.child.exitCode === null) p.child.kill("SIGTERM");
-    setTimeout(() => process.exit(0), 500).unref();
+    await Promise.race([childrenClosed, new Promise(resolve => setTimeout(resolve, 3000))]);
+    await Promise.race([clientClosed, new Promise(resolve => setTimeout(resolve, 3000))]);
+
+    if (action !== "stop") {
+      try {
+        if (["reset", "newseed", "undo", "undo-reset"].includes(action)) {
+          executeWorldAction(BACKEND, action);
+        }
+        const nextServer = spawn(process.execPath, [path.join(ROOT, "scripts", "start.js")], {
+          cwd: ROOT,
+          detached: true,
+          stdio: "inherit"
+        });
+        nextServer.unref();
+        console.log(`Server process started for ${action}.`);
+      } catch (error) {
+        console.error(`Server operation ${action} failed: ${error.message}`);
+        const recoveryServer = spawn(process.execPath, [path.join(ROOT, "scripts", "start.js")], {
+          cwd: ROOT,
+          detached: true,
+          stdio: "inherit"
+        });
+        recoveryServer.unref();
+      }
+    }
+    process.exit(0);
   }
   process.on("SIGINT", stopAll);
   process.on("SIGTERM", stopAll);
+
+  const actionRequest = path.join(BACKEND, "plugins", "EaglerEnhancements", "admin-action.json");
+  actionPoll = setInterval(() => {
+    if (stopping || !fs.existsSync(actionRequest)) return;
+    try {
+      const { action } = JSON.parse(fs.readFileSync(actionRequest, "utf8"));
+      fs.unlinkSync(actionRequest);
+      if (!["restart", "stop", "reset", "undo", "undo-reset", "newseed"].includes(action)) {
+        console.error(`[admin] ignored unknown action: ${action}`);
+        return;
+      }
+      stopAll(action);
+    } catch (error) {
+      console.error(`[admin] could not process server action: ${error.message}`);
+    }
+  }, 500);
 
   paper.on("exit", code => {
     if (!stopping) {
