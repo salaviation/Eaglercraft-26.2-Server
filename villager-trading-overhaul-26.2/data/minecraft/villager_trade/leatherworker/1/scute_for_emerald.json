@@ -1,6 +1,6 @@
 {
   "wants": {
-    "id": "minecraft:scute",
+    "id": "minecraft:turtle_scute",
     "count": 1
   },
   "gives": {

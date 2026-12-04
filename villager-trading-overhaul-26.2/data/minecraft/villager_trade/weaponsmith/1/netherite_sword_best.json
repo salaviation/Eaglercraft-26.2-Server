@@ -14,15 +14,13 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "sharpness": 5,
-            "unbreaking": 3,
-            "mending": 1,
-            "looting": 3,
-            "sweeping_edge": 3,
-            "fire_aspect": 2,
-            "knockback": 2
-          }
+          "sharpness": 5,
+          "unbreaking": 3,
+          "mending": 1,
+          "looting": 3,
+          "sweeping_edge": 3,
+          "fire_aspect": 2,
+          "knockback": 2
         }
       }
     }

@@ -14,12 +14,10 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "density": 5,
-            "wind_burst": 3,
-            "unbreaking": 3,
-            "mending": 1
-          }
+          "density": 5,
+          "wind_burst": 3,
+          "unbreaking": 3,
+          "mending": 1
         }
       }
     }

@@ -14,11 +14,9 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "riptide": 3,
-            "unbreaking": 3,
-            "mending": 1
-          }
+          "riptide": 3,
+          "unbreaking": 3,
+          "mending": 1
         }
       }
     }

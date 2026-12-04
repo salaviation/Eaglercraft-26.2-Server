@@ -14,9 +14,7 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:stored_enchantments": {
-          "levels": {
-            "minecraft:aqua_affinity": 1
-          }
+          "minecraft:aqua_affinity": 1
         }
       }
     }

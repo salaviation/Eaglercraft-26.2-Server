@@ -14,13 +14,11 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "loyalty": 3,
-            "channeling": 1,
-            "impaling": 5,
-            "unbreaking": 3,
-            "mending": 1
-          }
+          "loyalty": 3,
+          "channeling": 1,
+          "impaling": 5,
+          "unbreaking": 3,
+          "mending": 1
         }
       }
     }

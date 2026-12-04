@@ -14,9 +14,7 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:stored_enchantments": {
-          "levels": {
-            "minecraft:impaling": 5
-          }
+          "minecraft:impaling": 5
         }
       }
     }

@@ -14,12 +14,10 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "efficiency": 5,
-            "unbreaking": 3,
-            "mending": 1,
-            "silk_touch": 1
-          }
+          "efficiency": 5,
+          "unbreaking": 3,
+          "mending": 1,
+          "silk_touch": 1
         }
       }
     }

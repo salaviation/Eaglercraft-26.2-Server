@@ -14,14 +14,12 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:enchantments": {
-          "levels": {
-            "protection": 4,
-            "unbreaking": 3,
-            "mending": 1,
-            "thorns": 3,
-            "respiration": 3,
-            "aqua_affinity": 1
-          }
+          "protection": 4,
+          "unbreaking": 3,
+          "mending": 1,
+          "thorns": 3,
+          "respiration": 3,
+          "aqua_affinity": 1
         }
       }
     }

@@ -14,9 +14,7 @@
       "function": "minecraft:set_components",
       "components": {
         "minecraft:stored_enchantments": {
-          "levels": {
-            "minecraft:protection": 4
-          }
+          "minecraft:protection": 4
         }
       }
     }
