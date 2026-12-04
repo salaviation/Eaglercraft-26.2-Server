@@ -1,0 +1,13 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:fletcher/1/feather_for_emerald",
+    "minecraft:fletcher/1/flint_for_emerald",
+    "minecraft:fletcher/1/stick_for_emerald",
+    "minecraft:fletcher/1/string_for_emerald",
+    "minecraft:fletcher/1/utility_arrow",
+    "minecraft:fletcher/1/utility_bow",
+    "minecraft:fletcher/1/utility_crossbow",
+    "minecraft:fletcher/1/utility_spectral_arrow"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:weaponsmith/1/coal_for_emerald",
+    "minecraft:weaponsmith/1/combat_trident",
+    "minecraft:weaponsmith/1/diamond_sword_best",
+    "minecraft:weaponsmith/1/gunpowder_for_emerald",
+    "minecraft:weaponsmith/1/iron_ingot_for_emerald",
+    "minecraft:weaponsmith/1/mace_breach",
+    "minecraft:weaponsmith/1/mace_density",
+    "minecraft:weaponsmith/1/netherite_sword_best",
+    "minecraft:weaponsmith/1/utility_iron_axe",
+    "minecraft:weaponsmith/1/utility_iron_sword",
+    "minecraft:weaponsmith/1/utility_shield"
+  ]
+}

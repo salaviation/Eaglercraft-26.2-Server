@@ -1,0 +1,15 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:shepherd/1/black_wool_for_emerald",
+    "minecraft:shepherd/1/blue_wool_for_emerald",
+    "minecraft:shepherd/1/brown_wool_for_emerald",
+    "minecraft:shepherd/1/light_gray_wool_for_emerald",
+    "minecraft:shepherd/1/red_wool_for_emerald",
+    "minecraft:shepherd/1/utility_white_banner",
+    "minecraft:shepherd/1/utility_white_bed",
+    "minecraft:shepherd/1/utility_white_carpet",
+    "minecraft:shepherd/1/utility_white_wool",
+    "minecraft:shepherd/1/white_wool_for_emerald"
+  ]
+}

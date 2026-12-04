@@ -1,0 +1,18 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:armorer/1/coal_for_emerald",
+    "minecraft:armorer/1/diamond_boots_best",
+    "minecraft:armorer/1/diamond_boots_frost_walker",
+    "minecraft:armorer/1/diamond_chestplate_best",
+    "minecraft:armorer/1/diamond_helmet_best",
+    "minecraft:armorer/1/diamond_leggings_best",
+    "minecraft:armorer/1/iron_ingot_for_emerald",
+    "minecraft:armorer/1/iron_nugget_for_emerald",
+    "minecraft:armorer/1/netherite_boots_best",
+    "minecraft:armorer/1/netherite_boots_frost_walker",
+    "minecraft:armorer/1/netherite_chestplate_best",
+    "minecraft:armorer/1/netherite_helmet_best",
+    "minecraft:armorer/1/netherite_leggings_best"
+  ]
+}
