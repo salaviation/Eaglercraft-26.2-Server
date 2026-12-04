@@ -20,3 +20,15 @@ commands:
     description: Create a sanctuary at your location
   removesanctuary:
     description: Remove every sanctuary containing your location
+  restart:
+    description: Save and restart the server
+  stop:
+    description: Save and stop the server
+  reset:
+    description: Save the world and reset world and player progress
+  undoreset:
+    description: Restore the most recent pre-reset world save
+  newseed:
+    description: Save the world and generate a new world seed
+  undo:
+    description: Revert the most recent world reset or seed change

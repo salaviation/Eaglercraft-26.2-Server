@@ -50,6 +50,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -118,6 +119,37 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         Objects.requireNonNull(getCommand("spawnprotect")).setExecutor(this::spawnProtectCommand);
         Objects.requireNonNull(getCommand("sanctuary")).setExecutor(this::sanctuaryCommand);
         Objects.requireNonNull(getCommand("removesanctuary")).setExecutor(this::removeSanctuaryCommand);
+        for (String command : List.of("restart", "stop", "reset", "undoreset", "newseed", "undo")) {
+            Objects.requireNonNull(getCommand(command)).setExecutor(this::adminWorldCommand);
+        }
+    }
+
+    private boolean adminWorldCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command,
+                                      String label, String[] args) {
+        if (!sender.isOp()) {
+            redSender(sender, "Only operators may use this command.");
+            return true;
+        }
+        String action = label.equalsIgnoreCase("undoreset") ? "undo-reset" : label.toLowerCase(Locale.ROOT);
+        File requestFile = new File(getDataFolder(), "admin-action.json");
+        try {
+            Files.writeString(requestFile.toPath(), GSON.toJson(Map.of("action", action)), StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            green(sender, switch (action) {
+                case "restart" -> "The server is saving and restarting.";
+                case "stop" -> "The server is saving and shutting down.";
+                case "reset" -> "The world is being saved and reset.";
+                case "undo-reset" -> "Restoring the most recent pre-reset world save.";
+                case "newseed" -> "The world is being saved before generating a new seed.";
+                default -> "Reverting the most recent reset or seed change.";
+            });
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            redSender(sender, "A server operation is already in progress.");
+        } catch (Exception e) {
+            getLogger().severe("Could not request server operation " + action + ": " + e.getMessage());
+            redSender(sender, "The server operation could not be started.");
+        }
+        return true;
     }
 
     private void registerCustomRecipes() {
