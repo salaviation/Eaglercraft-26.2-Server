@@ -7,7 +7,7 @@ custom-sanctuaries:
     radius: 7
   sanctuary-1:
     world: world
-    x: 926.5
+    x: 908.5
     y: 64
-    z: -1030.5
-    radius: 11
+    z: -1035.5
+    radius: 13
