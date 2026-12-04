@@ -1,0 +1,27 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 64
+  },
+  "gives": {
+    "id": "minecraft:netherite_shovel"
+  },
+  "max_uses": 2147483647,
+  "reputation_discount": 0,
+  "xp": 0,
+  "given_item_modifiers": [
+    {
+      "function": "minecraft:set_components",
+      "components": {
+        "minecraft:enchantments": {
+          "levels": {
+            "efficiency": 5,
+            "unbreaking": 3,
+            "mending": 1,
+            "silk_touch": 1
+          }
+        }
+      }
+    }
+  ]
+}

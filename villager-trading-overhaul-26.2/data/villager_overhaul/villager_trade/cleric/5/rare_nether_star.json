@@ -1,0 +1,12 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 64
+  },
+  "gives": {
+    "id": "minecraft:nether_star"
+  },
+  "max_uses": 2147483647,
+  "reputation_discount": 0,
+  "xp": 0
+}

@@ -1,0 +1,13 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 1
+  },
+  "gives": {
+    "id": "minecraft:leather",
+    "count": 16
+  },
+  "max_uses": 2147483647,
+  "reputation_discount": 0,
+  "xp": 0
+}

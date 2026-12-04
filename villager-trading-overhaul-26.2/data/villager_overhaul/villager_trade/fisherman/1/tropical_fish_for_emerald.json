@@ -1,0 +1,13 @@
+{
+  "wants": {
+    "id": "minecraft:tropical_fish",
+    "count": 1
+  },
+  "gives": {
+    "id": "minecraft:emerald",
+    "count": 1
+  },
+  "max_uses": 2147483647,
+  "reputation_discount": 0,
+  "xp": 0
+}
