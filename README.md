@@ -92,6 +92,12 @@ spawn sanctuaries, and a live action-bar HUD.
 
 ### Administrator commands
 
+- `/restart` - save and restart Paper, Velocity and the client server
+- `/stop` - save and shut down the whole server
+- `/reset` - save a recovery snapshot, then reset the world, inventories, statistics and advancements
+- `/undoreset` - restore the latest available snapshot from before a reset, including its world seed
+- `/newseed` - save a recovery snapshot and generate a fresh world with a random seed
+- `/undo` - undo the most recent reset or seed change
 - `/auth enable` - enable authentication
 - `/auth disable` - disable authentication without deleting registrations
 - `/auth status` - show authentication state
@@ -99,6 +105,11 @@ spawn sanctuaries, and a live action-bar HUD.
 - `/spawnprotect` - toggle the default 11-block spawn sanctuary
 - `/sanctuary r <radius>` - create an overlapping-safe sanctuary centred on the OP
 - `/removesanctuary` - remove every sanctuary containing the OP, including the default spawn sanctuary
+
+These lifecycle and world commands require operator status and work when the server is launched
+through `npm start` (or `node scripts/start.js`). Reset and seed-change snapshots are stored in
+`runtime/backend/backups/admin-world/`; `/undo` reverts the latest reset/seed change, while
+`/undoreset` restores the latest pre-reset snapshot even if a new seed was selected afterward.
 
 ### Player commands
 
