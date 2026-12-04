@@ -38,6 +38,13 @@
     "minecraft:cleric/1/utility_experience_bottle",
     "minecraft:cleric/1/utility_glowstone",
     "minecraft:cleric/1/utility_lapis_lazuli",
-    "minecraft:cleric/1/utility_redstone"
+    "minecraft:cleric/1/utility_redstone",
+    "minecraft:cleric/5/rare_echo_shard",
+    "minecraft:cleric/5/rare_enchanted_golden_apple",
+    "minecraft:cleric/5/rare_experience_bottle",
+    "minecraft:cleric/5/rare_heart_of_the_sea",
+    "minecraft:cleric/5/rare_nether_star",
+    "minecraft:cleric/5/rare_shulker_shell",
+    "minecraft:cleric/5/rare_totem_of_undying"
   ]
 }

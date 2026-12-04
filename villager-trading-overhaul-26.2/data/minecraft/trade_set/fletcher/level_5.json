@@ -1,0 +1,6 @@
+{
+  "amount": 8,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/fletcher/level_5",
+  "trades": "#minecraft:fletcher/level_5"
+}

@@ -1,0 +1,6 @@
+{
+  "amount": 12,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/farmer/level_1",
+  "trades": "#minecraft:farmer/level_1"
+}

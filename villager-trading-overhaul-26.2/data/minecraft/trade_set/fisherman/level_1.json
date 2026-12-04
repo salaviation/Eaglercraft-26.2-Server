@@ -1,0 +1,6 @@
+{
+  "amount": 9,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/fisherman/level_1",
+  "trades": "#minecraft:fisherman/level_1"
+}

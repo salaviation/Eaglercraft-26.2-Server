@@ -1,0 +1,6 @@
+{
+  "amount": 45,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/cleric/level_3",
+  "trades": "#minecraft:cleric/level_3"
+}

@@ -1,0 +1,6 @@
+{
+  "amount": 13,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/armorer/level_5",
+  "trades": "#minecraft:armorer/level_5"
+}

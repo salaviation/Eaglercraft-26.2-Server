@@ -1,0 +1,6 @@
+{
+  "amount": 24,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/toolsmith/level_2",
+  "trades": "#minecraft:toolsmith/level_2"
+}

@@ -1,0 +1,6 @@
+{
+  "amount": 10,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/shepherd/level_4",
+  "trades": "#minecraft:shepherd/level_4"
+}

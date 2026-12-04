@@ -1,0 +1,6 @@
+{
+  "amount": 7,
+  "allow_duplicates": false,
+  "random_sequence": "minecraft:trade_set/leatherworker/level_2",
+  "trades": "#minecraft:leatherworker/level_2"
+}
