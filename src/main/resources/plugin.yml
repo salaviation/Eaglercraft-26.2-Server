@@ -20,6 +20,10 @@ commands:
     description: Create a sanctuary at your location
   removesanctuary:
     description: Remove every sanctuary containing your location
+  lock:
+    description: Get an operator key to password-lock a door or trapdoor
+  unlock:
+    description: Get an operator key to unlock a password-locked door or trapdoor
   restart:
     description: Save and restart the server
   stop:

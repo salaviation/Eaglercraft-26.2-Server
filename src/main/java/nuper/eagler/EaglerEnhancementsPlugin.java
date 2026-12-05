@@ -13,8 +13,13 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.Openable;
+import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
@@ -42,6 +47,7 @@ import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 
@@ -67,6 +73,8 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     private final Map<UUID, AccountData> accounts = new HashMap<>();
     private final Map<UUID, BossBar> hudBars = new HashMap<>();
     private final List<Sanctuary> sanctuaries = new ArrayList<>();
+    private final Map<BlockRef, PasswordHash> doorLocks = new HashMap<>();
+    private final Map<UUID, PendingDoorInput> pendingDoorInputs = new java.util.concurrent.ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
     private File accountDirectory;
     private NamespacedKey customItemKey;
@@ -84,6 +92,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         customItemKey = new NamespacedKey(this, "custom_item");
         extraHeartsKey = new NamespacedKey(this, "extra_hearts");
         loadState();
+        loadDoorLocks();
         ensureLoginPlatform();
         registerCustomRecipes();
 
@@ -102,6 +111,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         saveState();
         Bukkit.removeRecipe(new NamespacedKey(this, "shard_of_life"));
         Bukkit.removeRecipe(new NamespacedKey(this, "heart_of_undying"));
+        saveDoorLocks();
         for (Player player : Bukkit.getOnlinePlayers()) {
             unauthenticated.remove(player.getUniqueId());
             player.sendActionBar(Component.empty());
@@ -119,6 +129,8 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         Objects.requireNonNull(getCommand("spawnprotect")).setExecutor(this::spawnProtectCommand);
         Objects.requireNonNull(getCommand("sanctuary")).setExecutor(this::sanctuaryCommand);
         Objects.requireNonNull(getCommand("removesanctuary")).setExecutor(this::removeSanctuaryCommand);
+        Objects.requireNonNull(getCommand("lock")).setExecutor(this::lockCommand);
+        Objects.requireNonNull(getCommand("unlock")).setExecutor(this::unlockCommand);
         for (String command : List.of("restart", "stop", "reset", "undoreset", "newseed", "undo")) {
             Objects.requireNonNull(getCommand(command)).setExecutor(this::adminWorldCommand);
         }
@@ -260,6 +272,51 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         }
     }
 
+    private File doorLockFile() {
+        return new File(getDataFolder(), "door-locks.yml");
+    }
+
+    private void loadDoorLocks() {
+        doorLocks.clear();
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(doorLockFile());
+        for (Map<?, ?> entry : cfg.getMapList("locks")) {
+            try {
+                UUID worldId = UUID.fromString(Objects.toString(entry.get("world"), ""));
+                BlockRef ref = new BlockRef(worldId, Integer.parseInt(Objects.toString(entry.get("x"), "")),
+                    Integer.parseInt(Objects.toString(entry.get("y"), "")),
+                    Integer.parseInt(Objects.toString(entry.get("z"), "")));
+                String salt = Objects.toString(entry.get("salt"), "");
+                String hash = Objects.toString(entry.get("hash"), "");
+                if (!salt.isBlank() && !hash.isBlank()) doorLocks.put(ref, new PasswordHash(salt, hash));
+            } catch (IllegalArgumentException e) {
+                getLogger().warning("Skipped malformed door lock entry in door-locks.yml.");
+            }
+        }
+    }
+
+    private void saveDoorLocks() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        List<Map<String, Object>> entries = new ArrayList<>();
+        for (Map.Entry<BlockRef, PasswordHash> entry : doorLocks.entrySet()) {
+            BlockRef ref = entry.getKey();
+            PasswordHash password = entry.getValue();
+            Map<String, Object> saved = new LinkedHashMap<>();
+            saved.put("world", ref.worldId.toString());
+            saved.put("x", ref.x);
+            saved.put("y", ref.y);
+            saved.put("z", ref.z);
+            saved.put("salt", password.salt);
+            saved.put("hash", password.hash);
+            entries.add(saved);
+        }
+        cfg.set("locks", entries);
+        try {
+            cfg.save(doorLockFile());
+        } catch (Exception e) {
+            getLogger().severe("Unable to save door locks: " + e.getMessage());
+        }
+    }
+
     private AccountData account(Player player) {
         return accounts.computeIfAbsent(player.getUniqueId(), uuid -> loadAccount(uuid, player.getName()));
     }
@@ -368,6 +425,7 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         unauthenticated.remove(player.getUniqueId());
         verifiedDuringLogin.remove(player.getUniqueId());
         sanctuaryInside.remove(player.getUniqueId());
+        pendingDoorInputs.remove(player.getUniqueId());
         BossBar hudBar = hudBars.remove(player.getUniqueId());
         if (hudBar != null) player.hideBossBar(hudBar);
     }
@@ -573,10 +631,15 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     }
 
     private boolean verifyPassword(String password, AccountData data) {
-        if (data == null || data.hash == null || data.salt == null) return false;
+        if (data == null) return false;
+        return verifyPassword(password, data.salt, data.hash);
+    }
+
+    private boolean verifyPassword(String password, String saltValue, String hashValue) {
+        if (hashValue == null || saltValue == null) return false;
         try {
-            byte[] salt = Base64.getDecoder().decode(data.salt);
-            byte[] expected = Base64.getDecoder().decode(data.hash);
+            byte[] salt = Base64.getDecoder().decode(saltValue);
+            byte[] expected = Base64.getDecoder().decode(hashValue);
             Argon2Parameters parameters = new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
                 .withSalt(salt).withIterations(3).withMemoryPowOfTwo(16).withParallelism(1).build();
             Argon2BytesGenerator generator = new Argon2BytesGenerator();
@@ -646,17 +709,6 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         Location center = player.getLocation();
         Sanctuary candidate = new Sanctuary(center.getWorld(), center.getBlockX() + 0.5,
             center.getBlockY(), center.getBlockZ() + 0.5, radius, false);
-        List<Sanctuary> active = activeSanctuaries(candidate.world);
-        for (Sanctuary existing : active) {
-            double distance = Math.sqrt(
-                Math.pow(candidate.x - existing.x, 2) +
-                Math.pow(candidate.y - existing.y, 2) +
-                Math.pow(candidate.z - existing.z, 2));
-            if (distance < candidate.radius + existing.radius) {
-                red(player, "This sanctuary would overlap an existing sanctuary. Choose another location.");
-                return true;
-            }
-        }
         sanctuaries.add(candidate);
         saveState();
         green(player, "Sanctuary created at (" + center.getBlockX() + ", " + center.getBlockY() + ", " +
@@ -689,6 +741,165 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
         saveState();
         green(player, "Removed " + removedCount + (removedCount == 1 ? " sanctuary." : " sanctuaries."));
         return true;
+    }
+
+    private boolean lockCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command,
+                                String label, String[] args) {
+        if (!(sender instanceof Player player) || !player.isOp()) {
+            redSender(sender, "Only operators may use /lock.");
+            return true;
+        }
+        giveDoorKey(player, Material.TRIAL_KEY, "door_lock_key", "Door Lock Key", NamedTextColor.YELLOW);
+        green(player, "Left-click a door or trapdoor with this key, then enter its password in chat.");
+        return true;
+    }
+
+    private boolean unlockCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command,
+                                  String label, String[] args) {
+        if (!(sender instanceof Player player) || !player.isOp()) {
+            redSender(sender, "Only operators may use /unlock.");
+            return true;
+        }
+        giveDoorKey(player, Material.OMINOUS_TRIAL_KEY, "door_unlock_key", "Door Unlock Key",
+            NamedTextColor.LIGHT_PURPLE);
+        green(player, "Left-click a password-locked door or trapdoor with this key to unlock it.");
+        return true;
+    }
+
+    private void giveDoorKey(Player player, Material material, String marker, String displayName,
+                             NamedTextColor color) {
+        ItemStack key = new ItemStack(material);
+        ItemMeta meta = key.getItemMeta();
+        meta.displayName(Component.text(displayName, color));
+        meta.getPersistentDataContainer().set(customItemKey, PersistentDataType.STRING, marker);
+        key.setItemMeta(meta);
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(key);
+        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+
+    private boolean isDoorKey(ItemStack item, String id) {
+        if (item == null || !item.hasItemMeta()) return false;
+        return id.equals(item.getItemMeta().getPersistentDataContainer()
+            .get(customItemKey, PersistentDataType.STRING));
+    }
+
+    private void beginDoorLock(Player player, Block clicked) {
+        if (!isLockable(clicked)) {
+            red(player, "That is not a door or trapdoor.");
+            return;
+        }
+        List<BlockRef> refs = relatedDoorRefs(clicked);
+        if (refs.stream().anyMatch(doorLocks::containsKey)) {
+            red(player, "That door is already locked. Use /unlock first.");
+            return;
+        }
+        pendingDoorInputs.put(player.getUniqueId(), new PendingDoorInput(
+            DoorInputAction.SET_PASSWORD, refs, null));
+        player.sendMessage(Component.text(
+            "Enter a password in chat (1-30 characters), or type cancel. Your message will not be public.",
+            NamedTextColor.YELLOW));
+    }
+
+    private void unlockDoor(Player player, Block clicked) {
+        if (!isLockable(clicked)) {
+            red(player, "That is not a door or trapdoor.");
+            return;
+        }
+        List<BlockRef> refs = relatedDoorRefs(clicked);
+        int removed = 0;
+        for (BlockRef ref : refs) if (doorLocks.remove(ref) != null) removed++;
+        if (removed == 0) {
+            red(player, "That door or trapdoor is not locked.");
+            return;
+        }
+        saveDoorLocks();
+        green(player, "Door unlocked.");
+    }
+
+    private void handleDoorInput(Player player, PendingDoorInput pending, String input) {
+        if (!player.isOnline() || !isAuthenticated(player)) return;
+        if ("cancel".equalsIgnoreCase(input)) {
+            player.sendMessage(Component.text("Door password entry cancelled.", NamedTextColor.GRAY));
+            return;
+        }
+        if (pending.action == DoorInputAction.SET_PASSWORD) {
+            if (!validPassword(input)) {
+                red(player, "Password must be 1-30 characters. Left-click the door again to retry.");
+                return;
+            }
+            if (pending.blocks.stream().anyMatch(doorLocks::containsKey)) {
+                red(player, "That door became locked before the password was set.");
+                return;
+            }
+            PasswordHash password = hashPassword(input);
+            for (BlockRef ref : pending.blocks) doorLocks.put(ref, password);
+            saveDoorLocks();
+            green(player, "Door locked. Players must enter the password in chat to open it.");
+            return;
+        }
+
+        PasswordHash expected = pending.password;
+        if (expected == null || !verifyPassword(input, expected.salt, expected.hash)) {
+            red(player, "Incorrect password. The door remains locked.");
+            return;
+        }
+        for (BlockRef ref : pending.blocks) {
+            if (expected.equals(doorLocks.get(ref))) setOpen(ref, true);
+        }
+        player.sendMessage(Component.text("Password accepted. The door will close automatically.",
+            NamedTextColor.GREEN));
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            for (BlockRef ref : pending.blocks) {
+                if (expected.equals(doorLocks.get(ref))) setOpen(ref, false);
+            }
+        }, 60L);
+    }
+
+    private boolean isLockable(Block block) {
+        return block.getBlockData() instanceof Door || block.getBlockData() instanceof TrapDoor;
+    }
+
+    private boolean isLocked(Block block) {
+        if (!isLockable(block)) return false;
+        return relatedDoorRefs(block).stream().anyMatch(doorLocks::containsKey);
+    }
+
+    private List<BlockRef> relatedDoorRefs(Block clicked) {
+        Block base = clicked;
+        if (clicked.getBlockData() instanceof Door door && door.getHalf() == Bisected.Half.TOP) {
+            base = clicked.getRelative(BlockFace.DOWN);
+        }
+        List<BlockRef> refs = new ArrayList<>();
+        refs.add(BlockRef.from(base));
+        if (!(base.getBlockData() instanceof Door door)) return refs;
+
+        List<BlockFace> sides = switch (door.getFacing()) {
+            case NORTH, SOUTH -> List.of(BlockFace.EAST, BlockFace.WEST);
+            case EAST, WEST -> List.of(BlockFace.NORTH, BlockFace.SOUTH);
+            default -> List.of();
+        };
+        for (BlockFace side : sides) {
+            Block candidate = base.getRelative(side);
+            if (candidate.getType() != base.getType() || !(candidate.getBlockData() instanceof Door other)) continue;
+            if (other.getHalf() == Bisected.Half.BOTTOM && other.getFacing() == door.getFacing() &&
+                other.getHinge() != door.getHinge()) {
+                refs.add(BlockRef.from(candidate));
+            }
+        }
+        return refs;
+    }
+
+    private void setOpen(BlockRef ref, boolean open) {
+        World world = Bukkit.getWorld(ref.worldId);
+        if (world == null) return;
+        Block block = world.getBlockAt(ref.x, ref.y, ref.z);
+        if (!(block.getBlockData() instanceof Openable openable)) return;
+        openable.setOpen(open);
+        block.setBlockData(openable, false);
+    }
+
+    private boolean isOpen(Block block) {
+        return block.getBlockData() instanceof Openable openable && openable.isOpen();
     }
 
     private Sanctuary defaultSanctuary() {
@@ -785,7 +996,27 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
 
     @EventHandler
     public void onChat(AsyncChatEvent event) {
-        if (!isAuthenticated(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!isAuthenticated(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        PendingDoorInput pending = pendingDoorInputs.remove(player.getUniqueId());
+        if (pending == null) return;
+        event.setCancelled(true);
+        String input = plainText(event.message()).strip();
+        Bukkit.getScheduler().runTask(this, () -> handleDoorInput(player, pending, input));
+    }
+
+    private String plainText(Component component) {
+        StringBuilder text = new StringBuilder();
+        appendPlainText(component, text);
+        return text.toString();
+    }
+
+    private void appendPlainText(Component component, StringBuilder text) {
+        if (component instanceof TextComponent textComponent) text.append(textComponent.content());
+        for (Component child : component.children()) appendPlainText(child, text);
     }
 
     @EventHandler
@@ -801,7 +1032,19 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (!isAuthenticated(event.getPlayer()) || isLoginPlatform(event.getBlock().getLocation())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        Block block = event.getBlock();
+        if (!isAuthenticated(player) || isLoginPlatform(block.getLocation())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!player.isOp() && (inAnySanctuary(block.getLocation()) || isLocked(block))) {
+            event.setCancelled(true);
+            red(player, "This block is protected.");
+        } else if (player.isOp() && isLocked(block)) {
+            for (BlockRef ref : relatedDoorRefs(block)) doorLocks.remove(ref);
+            saveDoorLocks();
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -816,6 +1059,40 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             isLoginPlatform(event.getClickedBlock().getLocation()))) {
             event.setCancelled(true);
             return;
+        }
+        Block clicked = event.getClickedBlock();
+        ItemStack held = event.getItem();
+        if (clicked != null && isDoorKey(held, "door_lock_key") &&
+            event.getAction() == Action.LEFT_CLICK_BLOCK) {
+            event.setCancelled(true);
+            if (!player.isOp()) {
+                red(player, "Only operators may use this lock key.");
+                return;
+            }
+            beginDoorLock(player, clicked);
+            return;
+        }
+        if (clicked != null && isDoorKey(held, "door_unlock_key") &&
+            event.getAction() == Action.LEFT_CLICK_BLOCK) {
+            event.setCancelled(true);
+            if (!player.isOp()) {
+                red(player, "Only operators may use this unlock key.");
+                return;
+            }
+            unlockDoor(player, clicked);
+            return;
+        }
+        if (clicked != null && event.getAction() == Action.RIGHT_CLICK_BLOCK && isLockable(clicked)) {
+            List<BlockRef> refs = relatedDoorRefs(clicked);
+            PasswordHash lock = refs.stream().map(doorLocks::get).filter(Objects::nonNull).findFirst().orElse(null);
+            if (lock != null && !isOpen(clicked)) {
+                event.setCancelled(true);
+                pendingDoorInputs.put(player.getUniqueId(), new PendingDoorInput(
+                    DoorInputAction.ACCESS, refs, lock));
+                player.sendMessage(Component.text("Enter the door password in chat. Your message will not be public.",
+                    NamedTextColor.YELLOW));
+                return;
+            }
         }
         if (event.getHand() != EquipmentSlot.HAND || !isCustomItem(event.getItem(), "heart_of_undying") ||
             (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
@@ -962,6 +1239,19 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     }
 
     private record PasswordHash(String salt, String hash) {}
+
+    private enum DoorInputAction {
+        SET_PASSWORD,
+        ACCESS
+    }
+
+    private record PendingDoorInput(DoorInputAction action, List<BlockRef> blocks, PasswordHash password) {}
+
+    private record BlockRef(UUID worldId, int x, int y, int z) {
+        private static BlockRef from(Block block) {
+            return new BlockRef(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ());
+        }
+    }
 
     private static final class AccountData {
         private String name;

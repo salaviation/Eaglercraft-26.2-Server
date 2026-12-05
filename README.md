@@ -103,8 +103,10 @@ spawn sanctuaries, and a live action-bar HUD.
 - `/auth status` - show authentication state
 - `/auth reset <player>` - require the player to register again
 - `/spawnprotect` - toggle the default 11-block spawn sanctuary
-- `/sanctuary r <radius>` - create an overlapping-safe sanctuary centred on the OP
+- `/sanctuary r <radius>` - create a sanctuary centred on the OP; sanctuaries may overlap
 - `/removesanctuary` - remove every sanctuary containing the OP, including the default spawn sanctuary
+- `/lock` - get a Trial Key to password-lock a door or trapdoor
+- `/unlock` - get an Ominous Trial Key to remove a password lock
 
 These lifecycle and world commands require operator status and work when the server is launched
 through `npm start` (or `node scripts/start.js`). Reset and seed-change snapshots are stored in
@@ -130,6 +132,16 @@ location or the normal spawn.
 The plugin uses server-side Paper events for PVP, mob spawning/movement, explosions,
 block modification, inventory and interaction restrictions. The default sanctuary is a
 hemisphere with radius 11 centred on the overworld spawn and extending upward.
+Custom sanctuaries may overlap. Blocks inside any sanctuary cannot be broken by non-operators.
+Operators can break protected blocks and use `/removesanctuary` to remove every sanctuary containing
+their position.
+
+To password-lock an ordinary door or trapdoor, an operator uses `/lock`, left-clicks it with the
+Trial Key, and enters the password in chat. The password message is intercepted instead of being
+broadcast, and only a salted Argon2id hash is saved. Right-clicking a closed locked entrance prompts
+for its password; a correct password opens it briefly, and it closes automatically. `/unlock` gives
+an Ominous Trial Key; left-clicking the locked entrance removes its lock. Locks persist across server
+restarts. The key commands and key actions are restricted to operators.
 
 ### Custom totems
 
