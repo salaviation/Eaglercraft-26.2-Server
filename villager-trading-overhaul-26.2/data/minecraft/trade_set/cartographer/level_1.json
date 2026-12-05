@@ -1,6 +1,0 @@
-{
-  "amount": 6,
-  "allow_duplicates": false,
-  "random_sequence": "minecraft:trade_set/cartographer/level_1",
-  "trades": "#minecraft:cartographer/level_1"
-}

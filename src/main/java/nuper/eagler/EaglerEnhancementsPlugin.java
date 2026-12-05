@@ -1180,17 +1180,22 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
         if (isLoginPlatform(event.getBlock().getLocation())) event.setCancelled(true);
-        for (Block block : event.getBlocks()) if (isLoginPlatform(block.getLocation())) event.setCancelled(true);
+        for (Block block : event.getBlocks()) {
+            if (isLoginPlatform(block.getLocation()) || isLocked(block)) event.setCancelled(true);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         if (isLoginPlatform(event.getBlock().getLocation())) event.setCancelled(true);
-        for (Block block : event.getBlocks()) if (isLoginPlatform(block.getLocation())) event.setCancelled(true);
+        for (Block block : event.getBlocks()) {
+            if (isLoginPlatform(block.getLocation()) || isLocked(block)) event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(this::isLocked);
         for (Block block : event.blockList()) {
             if (isLoginPlatform(block.getLocation()) || inAnySanctuary(block.getLocation())) {
                 event.setCancelled(true);
@@ -1203,7 +1208,18 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
     public void onBlockExplode(BlockExplodeEvent event) {
         if (isLoginPlatform(event.getBlock().getLocation()) || inAnySanctuary(event.getBlock().getLocation())) {
             event.setCancelled(true);
+            return;
         }
+        event.blockList().removeIf(this::isLocked);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLockedDoorPhysics(BlockPhysicsEvent event) {
+        Block block = event.getBlock();
+        if (!isLockable(block) || !isLocked(block) ||
+            (!block.isBlockPowered() && !block.isBlockIndirectlyPowered())) return;
+        event.setCancelled(true);
+        for (BlockRef ref : relatedDoorRefs(block)) setOpen(ref, false);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
