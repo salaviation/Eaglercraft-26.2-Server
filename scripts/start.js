@@ -282,6 +282,7 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   }
   process.on("SIGINT", stopAll);
   process.on("SIGTERM", stopAll);
+  process.on("SIGHUP", stopAll);
 
   const actionRequest = path.join(BACKEND, "plugins", "EaglerEnhancements", "admin-action.json");
   actionPoll = setInterval(() => {

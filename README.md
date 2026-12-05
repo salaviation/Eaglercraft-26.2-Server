@@ -54,7 +54,10 @@ Once everything starts, open your browser and visit:
 
 The local multiplayer server should already be added to your server list.
 
-Keep the Terminal or Command Prompt window open while playing. Closing it will stop the server.
+Keep the Terminal or Command Prompt window open while playing. Use `/stop` or Ctrl+C to save and
+stop the server. The launcher also saves and stops on termination signals (including SIGHUP when
+the terminal/session closes where the host sends that signal). Closing the game browser tab alone
+does not stop the server; a static web client cannot reliably notify the launcher that its tab closed.
 
 If you want friends to connect over the internet, you'll need to host the web client and WebSocket endpoint publicly. Update `publicWebSocketUrl` in `config.json` with your public `wss://` address.
 
@@ -112,6 +115,8 @@ These lifecycle and world commands require operator status and work when the ser
 through `npm start` (or `node scripts/start.js`). Reset and seed-change snapshots are stored in
 `runtime/backend/backups/admin-world/`; `/undo` reverts the latest reset/seed change, while
 `/undoreset` restores the latest pre-reset snapshot even if a new seed was selected afterward.
+The launcher remains running after startup; `/restart`, `/reset`, `/undoreset`, `/newseed`, and
+`/undo` request their corresponding operation through the launcher, while `/stop` saves and shuts down.
 
 ### Player commands
 
