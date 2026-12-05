@@ -180,6 +180,12 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
     if (await portInUse(port)) throw new Error(`${label} port ${port} is already in use. Stop the other program or change config.json.`);
   }
 
+  const actionRequest = path.join(BACKEND, "plugins", "EaglerEnhancements", "admin-action.json");
+  if (fs.existsSync(actionRequest)) {
+    fs.rmSync(actionRequest);
+    console.log("[admin] discarded a stale server operation request from a previous run.");
+  }
+
   const worldDirectory = path.join(BACKEND, "world");
   const worldBackupDirectory = path.join(BACKEND, "backups", "world");
   restoreWorldIfMissing(worldDirectory, worldBackupDirectory);
@@ -284,7 +290,6 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   process.on("SIGTERM", stopAll);
   process.on("SIGHUP", stopAll);
 
-  const actionRequest = path.join(BACKEND, "plugins", "EaglerEnhancements", "admin-action.json");
   actionPoll = setInterval(() => {
     if (stopping || !fs.existsSync(actionRequest)) return;
     try {
