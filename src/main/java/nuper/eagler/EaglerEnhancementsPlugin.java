@@ -919,7 +919,16 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
 
     private boolean inAnySanctuary(Location location) {
         if (location == null || location.getWorld() == null) return false;
-        for (Sanctuary s : activeSanctuaries(location.getWorld())) {
+        World world = location.getWorld();
+        if (spawnSanctuaryEnabled && world.equals(Bukkit.getWorlds().getFirst())) {
+            Location spawn = world.getSpawnLocation();
+            double dx = location.getX() - (spawn.getBlockX() + 0.5);
+            double dy = location.getY() - spawn.getBlockY();
+            double dz = location.getZ() - (spawn.getBlockZ() + 0.5);
+            if (dy >= 0 && dx * dx + dy * dy + dz * dz <=
+                (double) defaultSanctuaryRadius * defaultSanctuaryRadius) return true;
+        }
+        for (Sanctuary s : sanctuaries) {
             if (s.contains(location)) return true;
         }
         return false;

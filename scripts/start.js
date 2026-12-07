@@ -209,12 +209,6 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   prefixLines(paper.stdout, "[paper] ");
   prefixLines(paper.stderr, "[paper] ");
 
-  const paperReady = await waitForPort(cfg.backendPort, 120000);
-  if (!paperReady) {
-    try { paper.stdin.write("stop\n"); } catch (_) {}
-    throw new Error(`Paper did not open port ${cfg.backendPort} within 120 seconds.`);
-  }
-
   console.log("starting Velocity + EaglerXServer + ViaVersion + ViaBackwards...");
   const velocity = spawn(javaExecutable, [`-Xms${cfg.velocityMemoryMin}`, `-Xmx${cfg.velocityMemoryMax}`, "-jar", "velocity.jar"], {
     cwd: PROXY, stdio: ["pipe", "pipe", "pipe"]
@@ -223,8 +217,20 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   prefixLines(velocity.stdout, "[velocity] ");
   prefixLines(velocity.stderr, "[velocity] ");
 
-  const velocityReady = await waitForPort(cfg.eaglerPort, 60000);
-  if (!velocityReady) throw new Error(`Velocity/EaglerXServer did not open port ${cfg.eaglerPort}. Check the logs above.`);
+  const [paperReady, velocityReady] = await Promise.all([
+    waitForPort(cfg.backendPort, 120000),
+    waitForPort(cfg.eaglerPort, 60000)
+  ]);
+  if (!paperReady || !velocityReady) {
+    for (const process of children) {
+      if (process.child.exitCode === null) {
+        try { process.child.stdin.write(process.stop); } catch (_) {}
+      }
+    }
+    throw new Error(!paperReady
+      ? `Paper did not open port ${cfg.backendPort} within 120 seconds.`
+      : `Velocity/EaglerXServer did not open port ${cfg.eaglerPort}. Check the logs above.`);
+  }
 
   console.log("\nREADY");
   console.log(`Client: http://localhost:${cfg.clientPort}`);
