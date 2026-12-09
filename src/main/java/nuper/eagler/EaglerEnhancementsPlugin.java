@@ -909,8 +909,8 @@ public final class EaglerEnhancementsPlugin extends JavaPlugin implements Listen
             spawn.getBlockZ() + 0.5, defaultSanctuaryRadius, true);
     }
 
-    private List<Sanctuary> activeSanctuaries(World world) {
-        List<Sanctuary> active = new ArrayList<>();
+    private List<Sanctuary>  {
+        List<Sanctuary> active = new ArrayList<>();activeSanctuaries(World world)
         Sanctuary defaultSanctuary = defaultSanctuary();
         if (defaultSanctuary != null && Objects.equals(defaultSanctuary.world, world)) active.add(defaultSanctuary);
         for (Sanctuary s : sanctuaries) if (Objects.equals(s.world, world)) active.add(s);
