@@ -63,6 +63,16 @@ function runSetupSync() {
   if (r.status !== 0) throw new Error("Automatic setup failed. Run `npm run setup` and retry.");
 }
 
+function buildPlugins() {
+  const script = path.join(ROOT, "scripts", "build-plugin-if-needed.js");
+  const result = spawnSync(process.execPath, [script, "--required"], {
+    cwd: ROOT,
+    stdio: "inherit"
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error("One or more server plugins failed to build.");
+}
+
 function findListenerCfg() {
   // Recent EaglerXServer releases use TOML; older releases used CFG.
   return walkFiles(path.join(PROXY, "plugins"), "listeners.toml")[0] ||
@@ -192,6 +202,7 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   backupWorld(worldDirectory, worldBackupDirectory);
 
   await bootstrapPaperIfNeeded(cfg, javaExecutable);
+  buildPlugins();
   await bootstrapVelocityIfNeeded(cfg, javaExecutable);
   patchVelocityToml(cfg);
   patchEaglerConfigs(cfg);
