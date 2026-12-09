@@ -1,5 +1,5 @@
 authentication:
   enabled: true
 sanctuary:
-  spawn-enabled: true
+  spawn-enabled: false
   default-radius: 11
