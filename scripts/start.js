@@ -140,9 +140,13 @@ async function waitForPort(port, timeoutMs = 120000) {
 
 async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   const paperGlobal = path.join(BACKEND, "config", "paper-global.yml");
-  if (fs.existsSync(paperGlobal)) return;
+  const paperApi = path.join(
+    BACKEND, "libraries", "io", "papermc", "paper", "paper-api",
+    "26.2.build.135-stable", "paper-api-26.2.build.135-stable.jar"
+  );
+  if (fs.existsSync(paperGlobal) && fs.existsSync(paperApi)) return;
 
-  console.log("\n[first run] generating Paper configuration...");
+  console.log("\n[first run] preparing Paper configuration and plugin build dependencies...");
   const paper = spawn(javaExecutable, [`-Xms${cfg.paperMemoryMin}`, `-Xmx${cfg.paperMemoryMax}`, "-jar", "paper.jar", "--nogui"], {
     cwd: BACKEND, stdio: ["pipe", "pipe", "pipe"]
   });
