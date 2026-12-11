@@ -194,6 +194,7 @@ function patchVelocityToml(cfg) {
 
   const serverSection = `[servers]\nmain = ${JSON.stringify(`127.0.0.1:${Number(cfg.backendPort)}`)}\ntry = ["main"]`;
   t = replaceTomlSection(t, "servers", serverSection);
+  t = replaceTomlSection(t, "forced-hosts", "[forced-hosts]");
   fs.writeFileSync(file, t.endsWith("\n") ? t : t + "\n");
   return true;
 }

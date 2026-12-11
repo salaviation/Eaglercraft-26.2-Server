@@ -44,3 +44,5 @@ try = ["main"]
 	favicon = false
 	# Should Velocity pass the mod list from the backend server when responding to server list ping requests?
 	modinfo = false
+
+[forced-hosts]

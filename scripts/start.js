@@ -129,13 +129,30 @@ async function bootstrapVelocityIfNeeded(cfg, javaExecutable) {
   console.log("[first run] configuration generated and patched.");
 }
 
-async function waitForPort(port, timeoutMs = 120000) {
+async function waitForPort(port, timeoutMs = 120000, child = null) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
+    if (child && child.exitCode !== null) return false;
     if (await portInUse(port)) return true;
     await new Promise(r => setTimeout(r, 500));
   }
   return false;
+}
+
+async function stopStartupChildren(children) {
+  for (const process of children) {
+    if (process.child.exitCode === null) {
+      try { process.child.stdin.write(process.stop); } catch (_) {}
+    }
+  }
+  const exits = children.map(({ child }) => child.exitCode !== null
+    ? Promise.resolve()
+    : new Promise(resolve => child.once("exit", resolve)));
+  await Promise.race([Promise.all(exits), new Promise(resolve => setTimeout(resolve, 12000))]);
+  for (const process of children) {
+    if (process.child.exitCode === null) process.child.kill("SIGTERM");
+  }
+  await Promise.race([Promise.all(exits), new Promise(resolve => setTimeout(resolve, 3000))]);
 }
 
 async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
@@ -233,15 +250,11 @@ async function bootstrapPaperIfNeeded(cfg, javaExecutable) {
   prefixLines(velocity.stderr, "[velocity] ");
 
   const [paperReady, velocityReady] = await Promise.all([
-    waitForPort(cfg.backendPort, 120000),
-    waitForPort(cfg.eaglerPort, 60000)
+    waitForPort(cfg.backendPort, 120000, paper),
+    waitForPort(cfg.eaglerPort, 60000, velocity)
   ]);
   if (!paperReady || !velocityReady) {
-    for (const process of children) {
-      if (process.child.exitCode === null) {
-        try { process.child.stdin.write(process.stop); } catch (_) {}
-      }
-    }
+    await stopStartupChildren(children);
     throw new Error(!paperReady
       ? `Paper did not open port ${cfg.backendPort} within 120 seconds.`
       : `Velocity/EaglerXServer did not open port ${cfg.eaglerPort}. Check the logs above.`);
