@@ -9,12 +9,14 @@ Before starting, make sure you have:
 
 - **Node.js 20 or newer** (with npm)
 - **Java 25 JDK**
+- **Apache Maven 3.9 or newer** (used by `npm start` to build the included server plugins)
 - A strong internet connection for the first setup
 - Around 3 GB of available RAM for the server
 
 Downloads:
 - [Node.js](https://nodejs.org/)
 - [Eclipse Temurin JDK 25](https://adoptium.net/temurin/releases/?version=25)
+- [Apache Maven](https://maven.apache.org/download.cgi)
 
 ## macOS Setup
 
@@ -87,6 +89,10 @@ This checks your local setup for common problems.
 The server files are downloaded into the `runtime/` folder during the first setup. They aren't included in the ZIP.
 
 The Eaglercraft client and world files are already included, so you won't need to download those separately.
+Plugin JARs are built from the committed sources during startup and are not stored in Git. For another
+computer, sync or download the same project revision, install the requirements above, then run `npm install`
+and `npm start`. Git syncs the feature code, not the live world, player data, or other ignored runtime saves;
+copy a consistent world backup separately if you want to carry gameplay progress between computers.
 
 ## Eaglercraft Enhancements
 
