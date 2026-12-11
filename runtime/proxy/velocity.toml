@@ -7,13 +7,13 @@ force-key-authentication = false
 online-mode = false
 # What should be the MOTD? This gets displayed when the player adds your server to
 # their server list. Only MiniMessage format is accepted.
-motd = "\\<gold>Eaglercraft Server hosted by Saerius.\\</gold>"
+motd = "<gold>Eaglercraft Server hosted by Saerius.</gold>"
 bind = "0.0.0.0:25557"
 config-version = "2.9"
 
 [servers]
-	main = "127.0.0.1:25566"
-	try = ["main"]
+main = "127.0.0.1:25566"
+try = ["main"]
 
 [advanced]
 	#Allows players transferred from other hosts via the
